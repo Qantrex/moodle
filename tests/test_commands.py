@@ -41,6 +41,14 @@ class List(MoodleCase):
         self.assertIn("LATE", late)
         self.assertIn("view.php?id=1001", out)
 
+    def test_zero_points_are_not_finished(self):
+        for shown, open_ in (("0,00 / 15,00", True), ("0 (0 %)", True), ("0,50 / 15,00", False), ("10 / 15", False)):
+            with self.subTest(grade=shown):
+                self.fake.status[201].update(feedback={"gradefordisplay": shown})
+                self.fake.status[201]["lastattempt"]["gradingstatus"] = "graded"
+                _, out, _ = self.run_cli("list")
+                self.assertEqual("Datenbank Entwurf" in out, open_)
+
     def test_json(self):
         _, out, _ = self.run_cli("list", "--json")
         items = json.loads(out)

@@ -84,7 +84,7 @@ files = "~/path/to/school-files"
 | `MOODLE_TOKEN` / `MOODLE_TOKEN_CMD` | (unset; else the token file) |
 | `MOODLE_TZ` | `timezone` in the config, else `Europe/Vienna` |
 | `MOODLE_MAX_MB` | `max_download_mb` in the config, else `100` |
-| `MOODLE_TIMEOUT` / `MOODLE_RETRY_DELAYS` | `30` seconds / `2,5` (busy servers and network errors are retried, other HTTP errors aren't) |
+| `MOODLE_TIMEOUT` / `MOODLE_RETRY_DELAYS` | `30` seconds / `1,3,6` (busy servers and network errors are retried, other HTTP errors aren't) |
 | `MOODLE_NOW` | (unset; an ISO time pins the clock, for tests) |
 | `MOODLE_DEBUG` | (unset; `1` prints a redacted traceback on unexpected errors) |
 

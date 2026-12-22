@@ -51,7 +51,7 @@ class Doctor(MoodleCase):
         self.assertIn("refused the token", out)
 
     def test_site_down(self):
-        self.fake.http_errors = [503] * 3
+        self.fake.http_errors = [503] * 4
         code, out, _ = self.run_cli("doctor", ok=False)
         self.assertEqual(code, 3)
         self.assertIn("can't reach", out)

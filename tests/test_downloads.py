@@ -76,6 +76,52 @@ class Downloads(MoodleCase):
         _, _, err = self.run_cli("add", "1001")
         self.assertIn("can't download spec.pdf: HTTP 404", err)
 
+    def test_a_dropped_download_is_not_kept_as_the_whole_file(self):
+        self.fake.cut_files = {"spec.pdf"}
+        _, _, err = self.run_cli("add", "1001")
+        self.assertIn("can't download spec.pdf: cut off", err)
+        self.assertEqual(os.listdir(self.work()), [])
+        self.fake.cut_files = set()
+        self.run_cli("sync")
+        self.assertEqual(self.read_bytes("spec.pdf"), PDF)
+
+    def test_a_busy_server_is_asked_again(self):
+        real, busy = self.fake.handle, iter([503])
+        self.fake.handle = lambda url, body: ((next(busy, None) or 0, "text/html", b"busy")
+                                              if "pluginfile" in url and not self.tried(url) else real(url, body))
+        _, _, err = self.run_cli("add", "1001")
+        self.assertNotIn("can't download", err)
+        self.assertEqual(self.read_bytes("spec.pdf"), PDF)
+
+    def tried(self, url):
+        self.seen_urls = getattr(self, "seen_urls", set())
+        known = url in self.seen_urls
+        self.seen_urls.add(url)
+        return known
+
+    def test_a_failed_update_keeps_the_older_copy_and_its_line(self):
+        self.run_cli("add", "1001")
+        self.replace_in_moodle(b"new version")
+        self.fake.cut_files = {"spec.pdf"}
+        self.run_cli("sync")
+        self.assertEqual(self.read_bytes("spec.pdf"), PDF)
+        self.assertIn("  - spec.pdf", self.read("notes", "SEW", "Aufgabe 1 - REST API", "Aufgabe 1 - REST API.md"))
+
+    def test_the_message_names_the_edited_file(self):
+        self.run_cli("add", "1001")
+        with open(self.work("spec.pdf"), "wb") as f:
+            f.write(b"my own notes in it")
+        self.replace_in_moodle(b"new version")
+        _, _, err = self.run_cli("sync")
+        self.assertIn("  spec.pdf was edited here", err)
+
+    def test_a_damaged_state_file_is_ignored(self):
+        os.makedirs(self.path("state"), exist_ok=True)
+        with open(self.path("state", "downloads.json"), "w") as f:
+            f.write("[]")
+        self.run_cli("add", "1001")
+        self.assertEqual(self.read_bytes("spec.pdf"), PDF)
+
     def test_name_with_space_in_url(self):
         f = self.add_file("Angabe Teil 2.pdf", b"two")
         f["fileurl"] = pluginfile(SITE, "55/mod_assign/introattachment/0/Angabe Teil 2.pdf")

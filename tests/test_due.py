@@ -97,7 +97,7 @@ class Due(MoodleCase):
         self.assertIn("refused the token", err)
 
     def test_network_error_as_json(self):
-        self.fake.http_errors = [503] * 3
+        self.fake.http_errors = [503] * 4
         code, out, _ = self.run_cli("due", "--json", ok=False)
         self.assertEqual(code, 3)
         self.assertEqual(json.loads(out)["error"]["code"], "network")

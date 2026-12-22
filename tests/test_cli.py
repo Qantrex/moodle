@@ -70,6 +70,16 @@ class CLI(unittest.TestCase):
         r = self.moodle("courses", code=3)
         self.assertIn("can't reach", r.stderr)
 
+    def test_closed_pipe_is_not_an_error_message(self):
+        r, w = os.pipe()
+        os.close(r)
+        try:
+            p = subprocess.run([sys.executable, SCRIPT, "courses"], env=self.env, stdout=w, stderr=subprocess.PIPE,
+                               text=True, timeout=60)
+        finally:
+            os.close(w)
+        self.assertEqual((p.returncode, p.stderr), (141, ""))
+
     def test_help_lists_commands(self):
         out = self.moodle("--help").stdout
         for c in ("due", "grades", "doctor", "list", "show", "add", "sync", "courses", "token"):

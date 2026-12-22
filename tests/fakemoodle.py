@@ -6,6 +6,7 @@ urllib.request.urlopen (in-process tests) or through a local http.server (CLI te
 """
 import contextlib
 import copy
+import http.client
 import importlib.machinery
 import importlib.util
 import io
@@ -131,6 +132,10 @@ class FakeMoodle:
         self.overview = []
         self.functions = None                    # site_info "functions": None = all known ones
         self.overrides = {}                      # fn -> answer (dict) or callable(params)
+        self.cut_if = lambda fn, params: False   # answers that always stop halfway
+        self.cut_once = False                    # only the next answer stops halfway
+        self.cut_silently = False                # a cut answer looks complete to HTTP
+        self.cut_files = set()                   # downloads that stop halfway
         self.http_errors = []                    # queue of HTTP status codes to answer before the real answer
         self.calls = []                          # (fn, params) for every API call
         self.downloads = []                      # file paths that were downloaded
@@ -219,6 +224,13 @@ class FakeMoodle:
         hdrs = {"Content-Type": ctype, "Content-Length": str(len(body))}
         if status != 200:
             raise urllib.error.HTTPError(url, status, "error", hdrs, io.BytesIO(body))
+        params = dict(urllib.parse.parse_qsl((getattr(req, "data", None) or b"").decode()))
+        if params and (self.cut_once or self.cut_if(params.get("wsfunction"), params)):
+            self.cut_once = False
+            half = body[:len(body) // 2]
+            return FakeResponse(half, hdrs) if self.cut_silently else CutResponse(half, hdrs)
+        if any(urllib.parse.unquote(url).split("?")[0].endswith(f) for f in self.cut_files):
+            body = body[:len(body) // 2]                         # like http.client: read(n) just ends early
         return FakeResponse(body, hdrs)
 
 
@@ -230,6 +242,11 @@ class FakeResponse(io.BytesIO):
 
     def getheader(self, k, default=None):
         return self.headers.get(k, default)
+
+
+class CutResponse(FakeResponse):
+    def read(self, *a):
+        raise http.client.IncompleteRead(super().read())
 
 
 # -- loading the script -----------------------------------------------------------------------------------------
