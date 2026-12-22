@@ -1571,6 +1571,7 @@ def cmd_show(a):
 DUE_SCHEMA = "moodle-due/1"
 DAY = 86400
 EVENTS_PAGE = 50                                                # Moodle's maximum per call
+EVENTS_CALLS = 400
 
 
 def iso(ts):
@@ -1584,7 +1585,7 @@ def plain(s):
 def action_events(frm, to):
     """Everything with a deadline that still needs doing (the Moodle app's timeline), all pages of it."""
     out, after, seen, limit = [], 0, set(), EVENTS_PAGE
-    for _ in range(100):
+    for _ in range(EVENTS_CALLS):
         args = dict(timesortfrom=frm, timesortto=to, limitnum=limit)
         if after:
             args["aftereventid"] = after
@@ -1601,6 +1602,9 @@ def action_events(frm, to):
         if len(page) < limit or not fresh or page[-1].get("id") == after:
             break                                               # last page, or a server that repeats itself
         after = page[-1]["id"]
+    else:
+        raise MoodleError("the list of deadlines is still incomplete after %d calls (%d read): ask for fewer --days"
+                          % (EVENTS_CALLS, len(out)))
     return out
 
 

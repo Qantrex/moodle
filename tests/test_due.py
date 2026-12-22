@@ -1,6 +1,7 @@
 """moodle due: the timeline, as text and as stable JSON (schema moodle-due/1)."""
 import json
 import unittest
+from unittest import mock
 
 from base import MoodleCase
 from fakemoodle import DAY, NOW, SITE, event
@@ -75,6 +76,14 @@ class Due(MoodleCase):
         d = self.due_json("--days", "10")
         self.assertEqual(len(d["items"]), 50)
         self.assertEqual(len(calls), 2)
+
+    def test_a_list_that_never_ends_is_an_error_not_a_shorter_list(self):
+        sew = self.fake.events[1]["course"]
+        self.fake.events = [event(100 + i, 6000 + i, "Item %03d" % i, NOW + 3600 * i, sew) for i in range(200)]
+        with mock.patch.object(self.m, "EVENTS_CALLS", 3, create=True), mock.patch.object(self.m, "EVENTS_PAGE", 1):
+            code, out, err = self.run_cli("due", "--days", "10", "--json", ok=False)
+        self.assertNotEqual(code, 0)
+        self.assertIn("incomplete", out + err)
 
     def test_an_event_without_url_uses_its_action_link(self):
         del self.fake.events[0]["url"]
